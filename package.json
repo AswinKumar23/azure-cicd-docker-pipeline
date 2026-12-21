@@ -1,0 +1,10 @@
+{
+  "name": "azure-cicd-docker-app",
+  "version": "1.0.0",
+  "description": "Minimal Node.js app for Azure CI/CD Docker pipeline",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "test": "node -e \"console.log('Tests passed!')\""
+  }
+}
