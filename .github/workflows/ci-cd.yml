@@ -1,0 +1,53 @@
+name: Build, Test & Push to ACR
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+env:
+  IMAGE_NAME: azure-cicd-docker-app
+
+jobs:
+  build-test-and-push:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Pull 
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Run 
+      - name: Run application tests
+        run: npm test
+
+      # 3. Build 
+      - name: Build Docker image
+        run: docker build -t ${{ env.IMAGE_NAME }}:${{ github.sha }} .
+
+      # 4. Smoke test
+      - name: Verify container health
+        run: |
+          docker run -d --name test-container -p 3000:3000 ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          sleep 3
+          curl --fail http://localhost:3000/health
+          docker stop test-container
+
+      # 5. Push to ACR
+      - name: Log in to Azure Container Registry
+        if: secrets.ACR_LOGIN_SERVER != ''
+        uses: azure/docker-login@v2
+        with:
+          login-server: ${{ secrets.ACR_LOGIN_SERVER }}
+          username: ${{ secrets.ACR_USERNAME }}
+          password: ${{ secrets.ACR_PASSWORD }}
+
+      - name: Tag and push image to ACR
+        if: secrets.ACR_LOGIN_SERVER != ''
+        run: |
+          docker tag ${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ secrets.ACR_LOGIN_SERVER }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          docker tag ${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ secrets.ACR_LOGIN_SERVER }}/${{ env.IMAGE_NAME }}:latest
+          docker push ${{ secrets.ACR_LOGIN_SERVER }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          docker push ${{ secrets.ACR_LOGIN_SERVER }}/${{ env.IMAGE_NAME }}:latest
+          
